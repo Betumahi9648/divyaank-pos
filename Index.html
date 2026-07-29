@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>Divyaann Billing System</title>
+
+  <style>
+
+    *{
+      margin:0;
+      padding:0;
+      box-sizing:border-box;
+      font-family:Arial,sans-serif;
+    }
+
+    body{
+      background:#f4f4f4;
+      padding:20px;
+    }
+
+    .container{
+      max-width:1000px;
+      margin:auto;
+      background:#fff;
+      border-radius:10px;
+      padding:20px;
+      box-shadow:0 2px 10px rgba(0,0,0,.15);
+    }
+
+    h2{
+      color:#ff6b00;
+      margin-bottom:20px;
+      text-align:center;
+    }
+
+    .grid{
+      display:grid;
+      grid-template-columns:1fr 1fr;
+      gap:20px;
+    }
+
+    @media(max-width:700px){
+      .grid{
+        grid-template-columns:1fr;
+      }
+    }
+
+    label{
+      display:block;
+      margin-top:12px;
+      margin-bottom:5px;
+      font-weight:bold;
+    }
+
+    input{
+      width:100%;
+      padding:10px;
+      border:1px solid #ccc;
+      border-radius:5px;
+      font-size:15px;
+    }
+
+    button{
+      padding:10px 18px;
+      background:#ff6b00;
+      color:white;
+      border:none;
+      border-radius:5px;
+      cursor:pointer;
+      margin-top:15px;
+    }
+
+    button:hover{
+      background:#e85c00;
+    }
+
+    #suggestions{
+      border:1px solid #ddd;
+      display:none;
+      max-height:180px;
+      overflow-y:auto;
+      background:white;
+      border-radius:5px;
+    }
+
+    .suggestion{
+      padding:10px;
+      cursor:pointer;
+      border-bottom:1px solid #eee;
+    }
+
+    .suggestion:hover{
+      background:#f2f2f2;
+    }
+
+    table{
+      width:100%;
+      border-collapse:collapse;
+      margin-top:20px;
+    }
+
+    th{
+      background:#ff6b00;
+      color:white;
+      padding:10px;
+    }
+
+    td{
+      border:1px solid #ddd;
+      padding:10px;
+      text-align:center;
+    }
+
+    .total{
+      text-align:right;
+      margin-top:20px;
+      font-size:22px;
+      font-weight:bold;
+      color:#ff6b00;
+    }
+
+  </style>
+
+</head>
+
+<body>
+
+<div class="container">
+
+<h2>🍽 Divyaann Billing System</h2>
+
+<div class="grid">
+
+<div>
+
+<label>Customer Name</label>
+<input type="text" id="customer" autocomplete="off">
+
+<label>Mobile Number</label>
+<input
+type="tel"
+id="mobile"
+inputmode="numeric"
+maxlength="10">
+
+<label>Search Item</label>
+<input
+type="text"
+id="item"
+placeholder="Type item name..."
+autocomplete="off">
+
+<div id="suggestions"></div>
+
+<label>Quantity</label>
+<input
+type="number"
+id="qty"
+value="1"
+min="1">
+
+<button id="addBtn">
+➕ Add Item
+</button>
+<button id="saveBtn" style="background:#16a34a;font-size:20px;">
+💾 Save Invoice
+</button>
+
+<button onclick="clearBill()">Clear Bill</button>
+
+</div>
+
+<div>
+
+<table>
+
+<thead>
+
+<tr>
+
+<th>Item</th>
+<th>Qty</th>
+<th>Price</th>
+<th>Total</th>
+<th>Remove</th>
+
+</tr>
+
+</thead>
+
+<tbody id="billBody">
+
+</tbody>
+
+</table>
+
+<div class="total">
+
+Grand Total :
+₹ <span id="grandTotal">0</span>
+
+</div>
+
+</div>
+
+</div>
+
+<script>
+
+let menu = [];
+let bill = [];
+let grandTotal = 0;
+google.script.run
+  .withSuccessHandler(function(data){
+
+    menu = data;
+
+    console.log("Menu Loaded:", menu);
+
+  })
+  .getMenu();
+
+
+const itemInput = document.getElementById("item");
+const suggestionBox = document.getElementById("suggestions");
+
+
+itemInput.addEventListener("input", function(){
+
+    const value = this.value.toLowerCase().trim();
+
+    suggestionBox.innerHTML = "";
+
+    if(value === ""){
+
+        suggestionBox.style.display = "none";
+        return;
+
+    }
+
+    const results = menu.filter(function(item){
+
+        return item.name.toLowerCase().includes(value);
+
+    });
+
+    if(results.length === 0){
+
+        suggestionBox.style.display = "none";
+        return;
+
+    }
+
+    results.forEach(function(item){
+
+        const div = document.createElement("div");
+
+        div.className = "suggestion";
+
+        div.innerHTML = item.name + " - ₹" + item.price;
+
+        div.onclick = function(){
+
+            itemInput.value = item.name;
+
+            suggestionBox.innerHTML = "";
+
+            suggestionBox.style.display = "none";
+
+        };
+
+        suggestionBox.appendChild(div);
+
+    });
+
+    suggestionBox.style.display = "block";
+
+});
+
+
+document.addEventListener("click", function(e){
+
+    if(
+        !suggestionBox.contains(e.target)
+        &&
+        e.target !== itemInput
+    ){
+
+        suggestionBox.style.display = "none";
+
+    }
+
+});
+document.getElementById("addBtn").addEventListener("click", function(){
+
+    const itemName = itemInput.value.trim();
+
+    const qty = parseInt(document.getElementById("qty").value);
+
+    if(itemName === ""){
+
+        alert("Please select an item.");
+        return;
+
+    }
+
+    if(isNaN(qty) || qty <= 0){
+
+        alert("Please enter a valid quantity.");
+        return;
+
+    }
+
+    const selected = menu.find(function(x){
+
+        return x.name === itemName;
+
+    });
+
+    if(!selected){
+
+        alert("Please select a valid item from the list.");
+        return;
+
+    }
+
+    const total = selected.price * qty;
+
+    bill.push({
+
+        item : selected.name,
+        qty : qty,
+        price : selected.price,
+        total : total
+
+    });
+
+    grandTotal += total;
+
+    renderBill();
+
+    itemInput.value = "";
+    document.getElementById("qty").value = 1;
+
+});
+
+
+function renderBill(){
+
+    const tbody = document.getElementById("billBody");
+
+    tbody.innerHTML = "";
+
+    bill.forEach(function(row,index){
+
+        tbody.innerHTML += `
+
+        <tr>
+
+            <td>${row.item}</td>
+
+            <td>${row.qty}</td>
+
+            <td>₹${row.price}</td>
+
+            <td>₹${row.total}</td>
+
+            <td>
+                <button onclick="removeItem(${index})">
+                    ❌
+                </button>
+            </td>
+
+        </tr>
+
+        `;
+
+    });
+
+    document.getElementById("grandTotal").innerHTML = grandTotal;
+
+}
+
+
+function removeItem(index){
+
+    grandTotal -= bill[index].total;
+
+    bill.splice(index,1);
+
+    renderBill();
+
+}
+function clearBill(){
+
+    bill = [];
+
+    grandTotal = 0;
+
+    renderBill();
+
+    document.getElementById("customer").value = "";
+
+    document.getElementById("mobile").value = "";
+
+    document.getElementById("item").value = "";
+
+    document.getElementById("qty").value = 1;
+
+}
+
+
+function getBillData(){
+
+    return {
+
+        customer : document.getElementById("customer").value,
+
+        mobile : document.getElementById("mobile").value,
+
+        items : bill,
+
+        total : grandTotal
+
+    };
+
+}
+document.getElementById("saveBtn").addEventListener("click", function () {
+
+  if (bill.length === 0) {
+    alert("Please add at least one item.");
+    return;
+  }
+
+  const data = {
+    customer: document.getElementById("customer").value,
+    mobile: document.getElementById("mobile").value,
+    total: grandTotal
+  };
+
+  google.script.run
+    .withSuccessHandler(function(invoiceNo){
+
+      alert("Invoice Saved\n\nInvoice No : " + invoiceNo);
+
+      clearBill();
+
+    })
+    .saveInvoice(data);
+
+});
+</script>
+
+</body>
+</html>
